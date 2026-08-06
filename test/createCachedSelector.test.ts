@@ -762,10 +762,30 @@ describe('createCachedSelector', () => {
     expect(selectorCreator).toHaveBeenCalledWith(
       [inputSelector1],
       expect.any(Function),
-      createSelectorOptions,
+      // The caller's options are merged over the instance defaults rather than
+      // replacing them, so `argsMemoize` arrives alongside whatever was passed.
+      { argsMemoize: lruMemoize, ...createSelectorOptions },
     );
 
     expect(cachedSelector.recomputations()).toBe(1);
+  });
+
+  it('lets createSelectorOptions override the default argsMemoize', () => {
+    const inputSelector = (state: string, param1: string) => null;
+    const selectorCreator = trackSelectorCreator();
+
+    const cachedSelector = createCachedSelector([inputSelector], () => {}, {
+      argsMemoize: weakMapMemoize,
+    })({
+      keySelector: (state, param1) => param1,
+      selectorCreator,
+    });
+
+    cachedSelector('foo', 'bar');
+
+    expect(selectorCreator.mock.calls[0]?.[2]).toEqual({
+      argsMemoize: weakMapMemoize,
+    });
   });
 
   describe('withTypes', () => {

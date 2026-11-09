@@ -215,7 +215,7 @@ export type { CreateCachedSelector, CreateCachedSelectorOptions, ICacheObject, K
 `;
 
 exports[`published artifacts > dist/es/index.legacy-esm.js is unchanged 1`] = `
-"import { createSelector, createStructuredSelector } from "reselect";
+"import { createSelector, createStructuredSelector, lruMemoize } from "reselect";
 // src/cache/util/isStringOrNumber.ts
 function isStringOrNumber(value) {
 	return typeof value === "string" || typeof value === "number";
@@ -242,7 +242,6 @@ var FlatObjectCache = class {
 	}
 };
 // src/createCachedSelector.ts
-const defaultCacheKeyValidator = () => true;
 function isFunction(value) {
 	return typeof value === "function";
 }
@@ -273,11 +272,16 @@ const createCachedSelectorImpl = ((...reselectArgs) => {
 			recomputations++;
 			return resultFunc(...args);
 		};
-		const patchedReselectArgs = [inputSelectors, resultFuncWithRecomputations];
-		if (createSelectorOptions) patchedReselectArgs.push(createSelectorOptions);
+		const patchedReselectArgs = [
+			inputSelectors,
+			resultFuncWithRecomputations,
+			{
+				argsMemoize: lruMemoize,
+				...createSelectorOptions
+			}
+		];
 		const cache = options.cacheObject || new FlatObjectCache();
 		const selectorCreator = options.selectorCreator || createSelector;
-		const isValidCacheKey = cache.isValidCacheKey || defaultCacheKeyValidator;
 		if (options.keySelectorCreator) options.keySelector = options.keySelectorCreator({
 			keySelector: options.keySelector,
 			inputSelectors,
@@ -285,9 +289,10 @@ const createCachedSelectorImpl = ((...reselectArgs) => {
 		});
 		if (!isFunction(options.keySelector)) throw new Error("[re-reselect] Missing \\"keySelector\\": provide a \`keySelector\` function or a \`keySelectorCreator\` that returns one.");
 		const keySelector = options.keySelector;
-		function selector(...args) {
-			const cacheKey = keySelector(...args);
-			if (!isValidCacheKey(cacheKey)) {
+		function selector(state, props) {
+			const argumentCount = arguments.length;
+			const cacheKey = argumentCount === 2 ? keySelector(state, props) : argumentCount === 1 ? keySelector(state) : keySelector.apply(null, arguments);
+			if (cache.isValidCacheKey !== void 0 && !cache.isValidCacheKey(cacheKey)) {
 				console.warn(\`[re-reselect] Invalid cache key "\${String(cacheKey)}" has been returned by keySelector function.\`);
 				return;
 			}
@@ -296,7 +301,7 @@ const createCachedSelectorImpl = ((...reselectArgs) => {
 				cacheResponse = selectorCreator(...patchedReselectArgs);
 				cache.set(cacheKey, cacheResponse);
 			}
-			return cacheResponse(...args);
+			return argumentCount === 2 ? cacheResponse(state, props) : argumentCount === 1 ? cacheResponse(state) : cacheResponse.apply(null, arguments);
 		}
 		return Object.assign(selector, {
 			getMatchingSelector: (...args) => {
@@ -542,7 +547,7 @@ export { FifoMapCache, FifoObjectCache, FlatMapCache, FlatObjectCache, LruMapCac
 `;
 
 exports[`published artifacts > dist/es/index.mjs is unchanged 1`] = `
-"import { createSelector, createStructuredSelector } from "reselect";
+"import { createSelector, createStructuredSelector, lruMemoize } from "reselect";
 // src/cache/util/isStringOrNumber.ts
 function isStringOrNumber(value) {
 	return typeof value === "string" || typeof value === "number";
@@ -569,7 +574,6 @@ var FlatObjectCache = class {
 	}
 };
 // src/createCachedSelector.ts
-const defaultCacheKeyValidator = () => true;
 function isFunction(value) {
 	return typeof value === "function";
 }
@@ -600,11 +604,16 @@ const createCachedSelectorImpl = ((...reselectArgs) => {
 			recomputations++;
 			return resultFunc(...args);
 		};
-		const patchedReselectArgs = [inputSelectors, resultFuncWithRecomputations];
-		if (createSelectorOptions) patchedReselectArgs.push(createSelectorOptions);
+		const patchedReselectArgs = [
+			inputSelectors,
+			resultFuncWithRecomputations,
+			{
+				argsMemoize: lruMemoize,
+				...createSelectorOptions
+			}
+		];
 		const cache = options.cacheObject || new FlatObjectCache();
 		const selectorCreator = options.selectorCreator || createSelector;
-		const isValidCacheKey = cache.isValidCacheKey || defaultCacheKeyValidator;
 		if (options.keySelectorCreator) options.keySelector = options.keySelectorCreator({
 			keySelector: options.keySelector,
 			inputSelectors,
@@ -612,9 +621,10 @@ const createCachedSelectorImpl = ((...reselectArgs) => {
 		});
 		if (!isFunction(options.keySelector)) throw new Error("[re-reselect] Missing \\"keySelector\\": provide a \`keySelector\` function or a \`keySelectorCreator\` that returns one.");
 		const keySelector = options.keySelector;
-		function selector(...args) {
-			const cacheKey = keySelector(...args);
-			if (!isValidCacheKey(cacheKey)) {
+		function selector(state, props) {
+			const argumentCount = arguments.length;
+			const cacheKey = argumentCount === 2 ? keySelector(state, props) : argumentCount === 1 ? keySelector(state) : keySelector.apply(null, arguments);
+			if (cache.isValidCacheKey !== void 0 && !cache.isValidCacheKey(cacheKey)) {
 				console.warn(\`[re-reselect] Invalid cache key "\${String(cacheKey)}" has been returned by keySelector function.\`);
 				return;
 			}
@@ -623,7 +633,7 @@ const createCachedSelectorImpl = ((...reselectArgs) => {
 				cacheResponse = selectorCreator(...patchedReselectArgs);
 				cache.set(cacheKey, cacheResponse);
 			}
-			return cacheResponse(...args);
+			return argumentCount === 2 ? cacheResponse(state, props) : argumentCount === 1 ? cacheResponse(state) : cacheResponse.apply(null, arguments);
 		}
 		return Object.assign(selector, {
 			getMatchingSelector: (...args) => {

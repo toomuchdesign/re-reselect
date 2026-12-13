@@ -168,7 +168,10 @@ export declare class FifoObjectCache implements ICacheObject {
 }
 export declare class LruObjectCache implements ICacheObject {
   private _cache;
-  private _cacheOrdering;
+  private _cacheNodes;
+  private _leastRecent;
+  private _mostRecent;
+  private _cacheCount;
   private _cacheSize;
   constructor(options: {
     cacheSize: number;
@@ -178,8 +181,9 @@ export declare class LruObjectCache implements ICacheObject {
   remove(key: ObjectCacheKey): void;
   clear(): void;
   isValidCacheKey(cacheKey: ObjectCacheKey): boolean;
-  private _registerCacheHit;
-  private _deleteCacheHit;
+  private _moveToMostRecent;
+  private _append;
+  private _unlink;
 }
 export declare class FlatMapCache implements ICacheObject {
   private _cache;
@@ -369,43 +373,72 @@ var FifoObjectCache = class {
 var LruObjectCache = class {
 	constructor(options) {
 		this._cache = Object.create(null);
-		this._cacheOrdering = [];
+		this._cacheNodes = Object.create(null);
+		this._leastRecent = null;
+		this._mostRecent = null;
+		this._cacheCount = 0;
 		validateCacheSize(options === null || options === void 0 ? void 0 : options.cacheSize);
 		this._cacheSize = options.cacheSize;
 	}
 	set(key, selectorFn) {
 		const normalizedKey = String(key);
 		this._cache[normalizedKey] = selectorFn;
-		this._registerCacheHit(normalizedKey);
-		if (this._cacheOrdering.length > this._cacheSize) {
-			const earliest = this._cacheOrdering[0];
-			this.remove(earliest);
-		}
+		const node = this._cacheNodes[normalizedKey];
+		if (node === void 0) {
+			const newNode = {
+				key: normalizedKey,
+				previous: null,
+				next: null
+			};
+			this._cacheNodes[normalizedKey] = newNode;
+			this._append(newNode);
+			this._cacheCount += 1;
+		} else this._moveToMostRecent(node);
+		if (this._cacheCount > this._cacheSize) this.remove(this._leastRecent.key);
 	}
 	get(key) {
 		const normalizedKey = String(key);
-		if (normalizedKey in this._cache) this._registerCacheHit(normalizedKey);
+		const node = this._cacheNodes[normalizedKey];
+		if (node !== void 0) this._moveToMostRecent(node);
 		return this._cache[normalizedKey];
 	}
 	remove(key) {
 		const normalizedKey = String(key);
-		this._deleteCacheHit(normalizedKey);
+		const node = this._cacheNodes[normalizedKey];
+		if (node !== void 0) {
+			this._unlink(node);
+			delete this._cacheNodes[normalizedKey];
+			this._cacheCount -= 1;
+		}
 		delete this._cache[normalizedKey];
 	}
 	clear() {
 		this._cache = Object.create(null);
-		this._cacheOrdering = [];
+		this._cacheNodes = Object.create(null);
+		this._leastRecent = null;
+		this._mostRecent = null;
+		this._cacheCount = 0;
 	}
 	isValidCacheKey(cacheKey) {
 		return isStringOrNumber(cacheKey);
 	}
-	_registerCacheHit(key) {
-		this._deleteCacheHit(key);
-		this._cacheOrdering.push(key);
+	_moveToMostRecent(node) {
+		if (node === this._mostRecent) return;
+		this._unlink(node);
+		this._append(node);
 	}
-	_deleteCacheHit(key) {
-		const index = this._cacheOrdering.indexOf(key);
-		if (index > -1) this._cacheOrdering.splice(index, 1);
+	_append(node) {
+		node.previous = this._mostRecent;
+		node.next = null;
+		if (this._mostRecent === null) this._leastRecent = node;
+		else this._mostRecent.next = node;
+		this._mostRecent = node;
+	}
+	_unlink(node) {
+		if (node.previous === null) this._leastRecent = node.next;
+		else node.previous.next = node.next;
+		if (node.next === null) this._mostRecent = node.previous;
+		else node.next.previous = node.previous;
 	}
 };
 // src/cache/FlatMapCache.ts
@@ -639,43 +672,72 @@ var FifoObjectCache = class {
 var LruObjectCache = class {
 	constructor(options) {
 		this._cache = Object.create(null);
-		this._cacheOrdering = [];
+		this._cacheNodes = Object.create(null);
+		this._leastRecent = null;
+		this._mostRecent = null;
+		this._cacheCount = 0;
 		validateCacheSize(options?.cacheSize);
 		this._cacheSize = options.cacheSize;
 	}
 	set(key, selectorFn) {
 		const normalizedKey = String(key);
 		this._cache[normalizedKey] = selectorFn;
-		this._registerCacheHit(normalizedKey);
-		if (this._cacheOrdering.length > this._cacheSize) {
-			const earliest = this._cacheOrdering[0];
-			this.remove(earliest);
-		}
+		const node = this._cacheNodes[normalizedKey];
+		if (node === void 0) {
+			const newNode = {
+				key: normalizedKey,
+				previous: null,
+				next: null
+			};
+			this._cacheNodes[normalizedKey] = newNode;
+			this._append(newNode);
+			this._cacheCount += 1;
+		} else this._moveToMostRecent(node);
+		if (this._cacheCount > this._cacheSize) this.remove(this._leastRecent.key);
 	}
 	get(key) {
 		const normalizedKey = String(key);
-		if (normalizedKey in this._cache) this._registerCacheHit(normalizedKey);
+		const node = this._cacheNodes[normalizedKey];
+		if (node !== void 0) this._moveToMostRecent(node);
 		return this._cache[normalizedKey];
 	}
 	remove(key) {
 		const normalizedKey = String(key);
-		this._deleteCacheHit(normalizedKey);
+		const node = this._cacheNodes[normalizedKey];
+		if (node !== void 0) {
+			this._unlink(node);
+			delete this._cacheNodes[normalizedKey];
+			this._cacheCount -= 1;
+		}
 		delete this._cache[normalizedKey];
 	}
 	clear() {
 		this._cache = Object.create(null);
-		this._cacheOrdering = [];
+		this._cacheNodes = Object.create(null);
+		this._leastRecent = null;
+		this._mostRecent = null;
+		this._cacheCount = 0;
 	}
 	isValidCacheKey(cacheKey) {
 		return isStringOrNumber(cacheKey);
 	}
-	_registerCacheHit(key) {
-		this._deleteCacheHit(key);
-		this._cacheOrdering.push(key);
+	_moveToMostRecent(node) {
+		if (node === this._mostRecent) return;
+		this._unlink(node);
+		this._append(node);
 	}
-	_deleteCacheHit(key) {
-		const index = this._cacheOrdering.indexOf(key);
-		if (index > -1) this._cacheOrdering.splice(index, 1);
+	_append(node) {
+		node.previous = this._mostRecent;
+		node.next = null;
+		if (this._mostRecent === null) this._leastRecent = node;
+		else this._mostRecent.next = node;
+		this._mostRecent = node;
+	}
+	_unlink(node) {
+		if (node.previous === null) this._leastRecent = node.next;
+		else node.previous.next = node.next;
+		if (node.next === null) this._mostRecent = node.previous;
+		else node.next.previous = node.previous;
 	}
 };
 // src/cache/FlatMapCache.ts

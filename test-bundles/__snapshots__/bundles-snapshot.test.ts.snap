@@ -369,18 +369,18 @@ var FifoObjectCache = class {
 	}
 };
 // src/cache/LruObjectCache.ts
-function createCacheRoot() {
-	const root = {};
-	root.key = "";
-	root.value = void 0;
-	root.previous = root;
-	root.next = root;
-	return root;
-}
+var CacheNode = class {
+	constructor(key, value) {
+		this.key = key;
+		this.value = value;
+		this.previous = this;
+		this.next = this;
+	}
+};
 var LruObjectCache = class {
 	constructor(options) {
 		this._cache = Object.create(null);
-		this._root = createCacheRoot();
+		this._root = new CacheNode("", void 0);
 		this._cacheCount = 0;
 		validateCacheSize(options === null || options === void 0 ? void 0 : options.cacheSize);
 		this._cacheSize = options.cacheSize;
@@ -389,12 +389,7 @@ var LruObjectCache = class {
 		const normalizedKey = String(key);
 		const node = this._cache[normalizedKey];
 		if (node === void 0) {
-			const newNode = {
-				key: normalizedKey,
-				value: selectorFn,
-				previous: this._root,
-				next: this._root
-			};
+			const newNode = new CacheNode(normalizedKey, selectorFn);
 			this._cache[normalizedKey] = newNode;
 			this._append(newNode);
 			this._cacheCount += 1;
@@ -418,7 +413,7 @@ var LruObjectCache = class {
 	}
 	clear() {
 		this._cache = Object.create(null);
-		this._root = createCacheRoot();
+		this._root = new CacheNode("", void 0);
 		this._cacheCount = 0;
 	}
 	isValidCacheKey(cacheKey) {
@@ -673,18 +668,18 @@ var FifoObjectCache = class {
 	}
 };
 // src/cache/LruObjectCache.ts
-function createCacheRoot() {
-	const root = {};
-	root.key = "";
-	root.value = void 0;
-	root.previous = root;
-	root.next = root;
-	return root;
-}
+var CacheNode = class {
+	constructor(key, value) {
+		this.key = key;
+		this.value = value;
+		this.previous = this;
+		this.next = this;
+	}
+};
 var LruObjectCache = class {
 	constructor(options) {
 		this._cache = Object.create(null);
-		this._root = createCacheRoot();
+		this._root = new CacheNode("", void 0);
 		this._cacheCount = 0;
 		validateCacheSize(options?.cacheSize);
 		this._cacheSize = options.cacheSize;
@@ -693,12 +688,7 @@ var LruObjectCache = class {
 		const normalizedKey = String(key);
 		const node = this._cache[normalizedKey];
 		if (node === void 0) {
-			const newNode = {
-				key: normalizedKey,
-				value: selectorFn,
-				previous: this._root,
-				next: this._root
-			};
+			const newNode = new CacheNode(normalizedKey, selectorFn);
 			this._cache[normalizedKey] = newNode;
 			this._append(newNode);
 			this._cacheCount += 1;
@@ -722,7 +712,7 @@ var LruObjectCache = class {
 	}
 	clear() {
 		this._cache = Object.create(null);
-		this._root = createCacheRoot();
+		this._root = new CacheNode("", void 0);
 		this._cacheCount = 0;
 	}
 	isValidCacheKey(cacheKey) {

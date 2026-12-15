@@ -2,25 +2,19 @@ import type { ICacheObject, ObjectCacheKey } from './types';
 import { isStringOrNumber } from './util/isStringOrNumber';
 import { validateCacheSize } from './util/validateCacheSize';
 
-interface CacheNode {
-  key: string;
-  value: any;
-  previous: CacheNode;
-  next: CacheNode;
-}
+class CacheNode {
+  previous: CacheNode = this;
+  next: CacheNode = this;
 
-function createCacheRoot(): CacheNode {
-  const root = {} as CacheNode;
-  root.key = '';
-  root.value = undefined;
-  root.previous = root;
-  root.next = root;
-  return root;
+  constructor(
+    readonly key: string,
+    public value: any,
+  ) {}
 }
 
 export class LruObjectCache implements ICacheObject {
   private _cache: Record<string, CacheNode> = Object.create(null);
-  private _root: CacheNode = createCacheRoot();
+  private _root = new CacheNode('', undefined);
   private _cacheCount = 0;
   private _cacheSize: number;
 
@@ -33,12 +27,7 @@ export class LruObjectCache implements ICacheObject {
     const normalizedKey = String(key);
     const node = this._cache[normalizedKey];
     if (node === undefined) {
-      const newNode: CacheNode = {
-        key: normalizedKey,
-        value: selectorFn,
-        previous: this._root,
-        next: this._root,
-      };
+      const newNode = new CacheNode(normalizedKey, selectorFn);
       this._cache[normalizedKey] = newNode;
       this._append(newNode);
       this._cacheCount += 1;
@@ -68,7 +57,7 @@ export class LruObjectCache implements ICacheObject {
 
   clear(): void {
     this._cache = Object.create(null);
-    this._root = createCacheRoot();
+    this._root = new CacheNode('', undefined);
     this._cacheCount = 0;
   }
 

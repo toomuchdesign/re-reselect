@@ -168,9 +168,7 @@ export declare class FifoObjectCache implements ICacheObject {
 }
 export declare class LruObjectCache implements ICacheObject {
   private _cache;
-  private _cacheNodes;
-  private _leastRecent;
-  private _mostRecent;
+  private _root;
   private _cacheCount;
   private _cacheSize;
   constructor(options: {
@@ -184,6 +182,7 @@ export declare class LruObjectCache implements ICacheObject {
   private _moveToMostRecent;
   private _append;
   private _unlink;
+  private _delete;
 }
 export declare class FlatMapCache implements ICacheObject {
   private _cache;
@@ -370,75 +369,80 @@ var FifoObjectCache = class {
 	}
 };
 // src/cache/LruObjectCache.ts
+function createCacheRoot() {
+	const root = {};
+	root.key = "";
+	root.value = void 0;
+	root.previous = root;
+	root.next = root;
+	return root;
+}
 var LruObjectCache = class {
 	constructor(options) {
 		this._cache = Object.create(null);
-		this._cacheNodes = Object.create(null);
-		this._leastRecent = null;
-		this._mostRecent = null;
+		this._root = createCacheRoot();
 		this._cacheCount = 0;
 		validateCacheSize(options === null || options === void 0 ? void 0 : options.cacheSize);
 		this._cacheSize = options.cacheSize;
 	}
 	set(key, selectorFn) {
 		const normalizedKey = String(key);
-		this._cache[normalizedKey] = selectorFn;
-		const node = this._cacheNodes[normalizedKey];
+		const node = this._cache[normalizedKey];
 		if (node === void 0) {
 			const newNode = {
 				key: normalizedKey,
-				previous: null,
-				next: null
+				value: selectorFn,
+				previous: this._root,
+				next: this._root
 			};
-			this._cacheNodes[normalizedKey] = newNode;
+			this._cache[normalizedKey] = newNode;
 			this._append(newNode);
 			this._cacheCount += 1;
-		} else this._moveToMostRecent(node);
-		if (this._cacheCount > this._cacheSize) this.remove(this._leastRecent.key);
+		} else {
+			node.value = selectorFn;
+			this._moveToMostRecent(node);
+		}
+		if (this._cacheCount > this._cacheSize) this._delete(this._root.next);
 	}
 	get(key) {
 		const normalizedKey = String(key);
-		const node = this._cacheNodes[normalizedKey];
-		if (node !== void 0) this._moveToMostRecent(node);
-		return this._cache[normalizedKey];
+		const node = this._cache[normalizedKey];
+		if (node === void 0) return void 0;
+		this._moveToMostRecent(node);
+		return node.value;
 	}
 	remove(key) {
 		const normalizedKey = String(key);
-		const node = this._cacheNodes[normalizedKey];
-		if (node !== void 0) {
-			this._unlink(node);
-			delete this._cacheNodes[normalizedKey];
-			this._cacheCount -= 1;
-		}
-		delete this._cache[normalizedKey];
+		const node = this._cache[normalizedKey];
+		if (node !== void 0) this._delete(node);
 	}
 	clear() {
 		this._cache = Object.create(null);
-		this._cacheNodes = Object.create(null);
-		this._leastRecent = null;
-		this._mostRecent = null;
+		this._root = createCacheRoot();
 		this._cacheCount = 0;
 	}
 	isValidCacheKey(cacheKey) {
 		return isStringOrNumber(cacheKey);
 	}
 	_moveToMostRecent(node) {
-		if (node === this._mostRecent) return;
+		if (node === this._root.previous) return;
 		this._unlink(node);
 		this._append(node);
 	}
 	_append(node) {
-		node.previous = this._mostRecent;
-		node.next = null;
-		if (this._mostRecent === null) this._leastRecent = node;
-		else this._mostRecent.next = node;
-		this._mostRecent = node;
+		node.previous = this._root.previous;
+		node.next = this._root;
+		this._root.previous.next = node;
+		this._root.previous = node;
 	}
 	_unlink(node) {
-		if (node.previous === null) this._leastRecent = node.next;
-		else node.previous.next = node.next;
-		if (node.next === null) this._mostRecent = node.previous;
-		else node.next.previous = node.previous;
+		node.previous.next = node.next;
+		node.next.previous = node.previous;
+	}
+	_delete(node) {
+		this._unlink(node);
+		delete this._cache[node.key];
+		this._cacheCount -= 1;
 	}
 };
 // src/cache/FlatMapCache.ts
@@ -669,75 +673,80 @@ var FifoObjectCache = class {
 	}
 };
 // src/cache/LruObjectCache.ts
+function createCacheRoot() {
+	const root = {};
+	root.key = "";
+	root.value = void 0;
+	root.previous = root;
+	root.next = root;
+	return root;
+}
 var LruObjectCache = class {
 	constructor(options) {
 		this._cache = Object.create(null);
-		this._cacheNodes = Object.create(null);
-		this._leastRecent = null;
-		this._mostRecent = null;
+		this._root = createCacheRoot();
 		this._cacheCount = 0;
 		validateCacheSize(options?.cacheSize);
 		this._cacheSize = options.cacheSize;
 	}
 	set(key, selectorFn) {
 		const normalizedKey = String(key);
-		this._cache[normalizedKey] = selectorFn;
-		const node = this._cacheNodes[normalizedKey];
+		const node = this._cache[normalizedKey];
 		if (node === void 0) {
 			const newNode = {
 				key: normalizedKey,
-				previous: null,
-				next: null
+				value: selectorFn,
+				previous: this._root,
+				next: this._root
 			};
-			this._cacheNodes[normalizedKey] = newNode;
+			this._cache[normalizedKey] = newNode;
 			this._append(newNode);
 			this._cacheCount += 1;
-		} else this._moveToMostRecent(node);
-		if (this._cacheCount > this._cacheSize) this.remove(this._leastRecent.key);
+		} else {
+			node.value = selectorFn;
+			this._moveToMostRecent(node);
+		}
+		if (this._cacheCount > this._cacheSize) this._delete(this._root.next);
 	}
 	get(key) {
 		const normalizedKey = String(key);
-		const node = this._cacheNodes[normalizedKey];
-		if (node !== void 0) this._moveToMostRecent(node);
-		return this._cache[normalizedKey];
+		const node = this._cache[normalizedKey];
+		if (node === void 0) return void 0;
+		this._moveToMostRecent(node);
+		return node.value;
 	}
 	remove(key) {
 		const normalizedKey = String(key);
-		const node = this._cacheNodes[normalizedKey];
-		if (node !== void 0) {
-			this._unlink(node);
-			delete this._cacheNodes[normalizedKey];
-			this._cacheCount -= 1;
-		}
-		delete this._cache[normalizedKey];
+		const node = this._cache[normalizedKey];
+		if (node !== void 0) this._delete(node);
 	}
 	clear() {
 		this._cache = Object.create(null);
-		this._cacheNodes = Object.create(null);
-		this._leastRecent = null;
-		this._mostRecent = null;
+		this._root = createCacheRoot();
 		this._cacheCount = 0;
 	}
 	isValidCacheKey(cacheKey) {
 		return isStringOrNumber(cacheKey);
 	}
 	_moveToMostRecent(node) {
-		if (node === this._mostRecent) return;
+		if (node === this._root.previous) return;
 		this._unlink(node);
 		this._append(node);
 	}
 	_append(node) {
-		node.previous = this._mostRecent;
-		node.next = null;
-		if (this._mostRecent === null) this._leastRecent = node;
-		else this._mostRecent.next = node;
-		this._mostRecent = node;
+		node.previous = this._root.previous;
+		node.next = this._root;
+		this._root.previous.next = node;
+		this._root.previous = node;
 	}
 	_unlink(node) {
-		if (node.previous === null) this._leastRecent = node.next;
-		else node.previous.next = node.next;
-		if (node.next === null) this._mostRecent = node.previous;
-		else node.next.previous = node.previous;
+		node.previous.next = node.next;
+		node.next.previous = node.previous;
+	}
+	_delete(node) {
+		this._unlink(node);
+		delete this._cache[node.key];
+		this._cacheCount -= 1;
 	}
 };
 // src/cache/FlatMapCache.ts

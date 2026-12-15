@@ -35,8 +35,9 @@ describe('LruObjectCache', () => {
   it('preserves least-recently-used eviction order after many cache hits', () => {
     const cache = new LruObjectCache({ cacheSize: 1024 });
     for (let index = 0; index < 1024; index += 1) cache.set(index, index);
-    for (let index = 0; index < 1023; index += 1)
+    for (let index = 0; index < 1023; index += 1) {
       expect(cache.get(String(index))).toBe(index);
+    }
 
     cache.set('new', 'new');
 
@@ -56,6 +57,21 @@ describe('LruObjectCache', () => {
     expect(cache.get('first')).toBeUndefined();
     expect(cache.get('second')).toBe('second');
     expect(cache.get('third')).toBe('third');
+  });
+
+  it('evicts in order after removing the most recently used item', () => {
+    const cache = new LruObjectCache({ cacheSize: 2 });
+    cache.set(1, 1);
+    cache.set(2, 2);
+    cache.remove(2);
+    cache.set(3, 3);
+    cache.set(4, 4);
+    cache.set(5, 5);
+
+    expect(cache.get(1)).toBeUndefined();
+    expect(cache.get(3)).toBeUndefined();
+    expect(cache.get(4)).toBe(4);
+    expect(cache.get(5)).toBe(5);
   });
 
   it('exposes expected types', () => {

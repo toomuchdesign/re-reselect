@@ -168,7 +168,8 @@ export declare class FifoObjectCache implements ICacheObject {
 }
 export declare class LruObjectCache implements ICacheObject {
   private _cache;
-  private _cacheOrdering;
+  private _root;
+  private _cacheCount;
   private _cacheSize;
   constructor(options: {
     cacheSize: number;
@@ -178,8 +179,10 @@ export declare class LruObjectCache implements ICacheObject {
   remove(key: ObjectCacheKey): void;
   clear(): void;
   isValidCacheKey(cacheKey: ObjectCacheKey): boolean;
-  private _registerCacheHit;
-  private _deleteCacheHit;
+  private _moveToMostRecent;
+  private _append;
+  private _unlink;
+  private _delete;
 }
 export declare class FlatMapCache implements ICacheObject {
   private _cache;
@@ -366,46 +369,76 @@ var FifoObjectCache = class {
 	}
 };
 // src/cache/LruObjectCache.ts
+var CacheNode = class {
+	constructor(key, value) {
+		this.key = key;
+		this.value = value;
+		this.previous = this;
+		this.next = this;
+	}
+};
 var LruObjectCache = class {
 	constructor(options) {
 		this._cache = Object.create(null);
-		this._cacheOrdering = [];
+		this._root = new CacheNode("", void 0);
+		this._cacheCount = 0;
 		validateCacheSize(options === null || options === void 0 ? void 0 : options.cacheSize);
 		this._cacheSize = options.cacheSize;
 	}
 	set(key, selectorFn) {
 		const normalizedKey = String(key);
-		this._cache[normalizedKey] = selectorFn;
-		this._registerCacheHit(normalizedKey);
-		if (this._cacheOrdering.length > this._cacheSize) {
-			const earliest = this._cacheOrdering[0];
-			this.remove(earliest);
+		const node = this._cache[normalizedKey];
+		if (node === void 0) {
+			const newNode = new CacheNode(normalizedKey, selectorFn);
+			this._cache[normalizedKey] = newNode;
+			this._append(newNode);
+			this._cacheCount += 1;
+		} else {
+			node.value = selectorFn;
+			this._moveToMostRecent(node);
 		}
+		if (this._cacheCount > this._cacheSize) this._delete(this._root.next);
 	}
 	get(key) {
 		const normalizedKey = String(key);
-		if (normalizedKey in this._cache) this._registerCacheHit(normalizedKey);
-		return this._cache[normalizedKey];
+		const node = this._cache[normalizedKey];
+		if (node === void 0) return void 0;
+		this._moveToMostRecent(node);
+		return node.value;
 	}
 	remove(key) {
 		const normalizedKey = String(key);
-		this._deleteCacheHit(normalizedKey);
-		delete this._cache[normalizedKey];
+		const node = this._cache[normalizedKey];
+		if (node !== void 0) this._delete(node);
 	}
 	clear() {
 		this._cache = Object.create(null);
-		this._cacheOrdering = [];
+		this._root = new CacheNode("", void 0);
+		this._cacheCount = 0;
 	}
 	isValidCacheKey(cacheKey) {
 		return isStringOrNumber(cacheKey);
 	}
-	_registerCacheHit(key) {
-		this._deleteCacheHit(key);
-		this._cacheOrdering.push(key);
+	_moveToMostRecent(node) {
+		if (node === this._root.previous) return;
+		this._unlink(node);
+		this._append(node);
 	}
-	_deleteCacheHit(key) {
-		const index = this._cacheOrdering.indexOf(key);
-		if (index > -1) this._cacheOrdering.splice(index, 1);
+	_append(node) {
+		node.previous = this._root.previous;
+		node.next = this._root;
+		this._root.previous.next = node;
+		this._root.previous = node;
+	}
+	_unlink(node) {
+		node.previous.next = node.next;
+		node.next.previous = node.previous;
+		node.previous = node.next = node;
+	}
+	_delete(node) {
+		this._unlink(node);
+		delete this._cache[node.key];
+		this._cacheCount -= 1;
 	}
 };
 // src/cache/FlatMapCache.ts
@@ -636,46 +669,76 @@ var FifoObjectCache = class {
 	}
 };
 // src/cache/LruObjectCache.ts
+var CacheNode = class {
+	constructor(key, value) {
+		this.key = key;
+		this.value = value;
+		this.previous = this;
+		this.next = this;
+	}
+};
 var LruObjectCache = class {
 	constructor(options) {
 		this._cache = Object.create(null);
-		this._cacheOrdering = [];
+		this._root = new CacheNode("", void 0);
+		this._cacheCount = 0;
 		validateCacheSize(options?.cacheSize);
 		this._cacheSize = options.cacheSize;
 	}
 	set(key, selectorFn) {
 		const normalizedKey = String(key);
-		this._cache[normalizedKey] = selectorFn;
-		this._registerCacheHit(normalizedKey);
-		if (this._cacheOrdering.length > this._cacheSize) {
-			const earliest = this._cacheOrdering[0];
-			this.remove(earliest);
+		const node = this._cache[normalizedKey];
+		if (node === void 0) {
+			const newNode = new CacheNode(normalizedKey, selectorFn);
+			this._cache[normalizedKey] = newNode;
+			this._append(newNode);
+			this._cacheCount += 1;
+		} else {
+			node.value = selectorFn;
+			this._moveToMostRecent(node);
 		}
+		if (this._cacheCount > this._cacheSize) this._delete(this._root.next);
 	}
 	get(key) {
 		const normalizedKey = String(key);
-		if (normalizedKey in this._cache) this._registerCacheHit(normalizedKey);
-		return this._cache[normalizedKey];
+		const node = this._cache[normalizedKey];
+		if (node === void 0) return void 0;
+		this._moveToMostRecent(node);
+		return node.value;
 	}
 	remove(key) {
 		const normalizedKey = String(key);
-		this._deleteCacheHit(normalizedKey);
-		delete this._cache[normalizedKey];
+		const node = this._cache[normalizedKey];
+		if (node !== void 0) this._delete(node);
 	}
 	clear() {
 		this._cache = Object.create(null);
-		this._cacheOrdering = [];
+		this._root = new CacheNode("", void 0);
+		this._cacheCount = 0;
 	}
 	isValidCacheKey(cacheKey) {
 		return isStringOrNumber(cacheKey);
 	}
-	_registerCacheHit(key) {
-		this._deleteCacheHit(key);
-		this._cacheOrdering.push(key);
+	_moveToMostRecent(node) {
+		if (node === this._root.previous) return;
+		this._unlink(node);
+		this._append(node);
 	}
-	_deleteCacheHit(key) {
-		const index = this._cacheOrdering.indexOf(key);
-		if (index > -1) this._cacheOrdering.splice(index, 1);
+	_append(node) {
+		node.previous = this._root.previous;
+		node.next = this._root;
+		this._root.previous.next = node;
+		this._root.previous = node;
+	}
+	_unlink(node) {
+		node.previous.next = node.next;
+		node.next.previous = node.previous;
+		node.previous = node.next = node;
+	}
+	_delete(node) {
+		this._unlink(node);
+		delete this._cache[node.key];
+		this._cacheCount -= 1;
 	}
 };
 // src/cache/FlatMapCache.ts

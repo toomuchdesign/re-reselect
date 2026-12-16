@@ -32,6 +32,20 @@ describe('LruObjectCache', () => {
     });
   });
 
+  it('preserves least-recently-used eviction order after many cache hits', () => {
+    const cache = new LruObjectCache({ cacheSize: 1024 });
+    for (let index = 0; index < 1024; index += 1) cache.set(index, index);
+    for (let index = 0; index < 1023; index += 1) {
+      expect(cache.get(String(index))).toBe(index);
+    }
+
+    cache.set('new', 'new');
+
+    expect(cache.get(1023)).toBeUndefined();
+    expect(cache.get('1022')).toBe(1022);
+    expect(cache.get('new')).toBe('new');
+  });
+
   it('exposes expected types', () => {
     type State = { foo: string };
     const fooSelector = (state: State) => state.foo;

@@ -81,6 +81,8 @@ export class LruObjectCache implements ICacheObject {
   private _unlink(node: CacheNode): void {
     node.previous.next = node.next;
     node.next.previous = node.previous;
+    // Detached nodes must not keep their former neighbors alive until GC.
+    node.previous = node.next = node;
   }
 
   private _delete(node: CacheNode): void {

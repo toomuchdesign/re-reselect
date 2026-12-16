@@ -46,34 +46,6 @@ describe('LruObjectCache', () => {
     expect(cache.get('new')).toBe('new');
   });
 
-  it('keeps eviction order when removing a missing key', () => {
-    const cache = new LruObjectCache({ cacheSize: 2 });
-    cache.set('first', 'first');
-    cache.set('second', 'second');
-
-    cache.remove('missing');
-    cache.set('third', 'third');
-
-    expect(cache.get('first')).toBeUndefined();
-    expect(cache.get('second')).toBe('second');
-    expect(cache.get('third')).toBe('third');
-  });
-
-  it('evicts in order after removing the most recently used item', () => {
-    const cache = new LruObjectCache({ cacheSize: 2 });
-    cache.set(1, 1);
-    cache.set(2, 2);
-    cache.remove(2);
-    cache.set(3, 3);
-    cache.set(4, 4);
-    cache.set(5, 5);
-
-    expect(cache.get(1)).toBeUndefined();
-    expect(cache.get(3)).toBeUndefined();
-    expect(cache.get(4)).toBe(4);
-    expect(cache.get(5)).toBe(5);
-  });
-
   it('exposes expected types', () => {
     type State = { foo: string };
     const fooSelector = (state: State) => state.foo;

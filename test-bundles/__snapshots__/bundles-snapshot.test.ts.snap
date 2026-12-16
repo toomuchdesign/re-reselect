@@ -433,6 +433,7 @@ var LruObjectCache = class {
 	_unlink(node) {
 		node.previous.next = node.next;
 		node.next.previous = node.previous;
+		node.previous = node.next = node;
 	}
 	_delete(node) {
 		this._unlink(node);
@@ -732,6 +733,7 @@ var LruObjectCache = class {
 	_unlink(node) {
 		node.previous.next = node.next;
 		node.next.previous = node.previous;
+		node.previous = node.next = node;
 	}
 	_delete(node) {
 		this._unlink(node);

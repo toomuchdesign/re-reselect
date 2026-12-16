@@ -155,7 +155,7 @@ export declare class FlatObjectCache implements ICacheObject {
 }
 export declare class FifoObjectCache implements ICacheObject {
   private _cache;
-  private _cacheOrdering;
+  private _list;
   private _cacheSize;
   constructor(options: {
     cacheSize: number;
@@ -165,6 +165,7 @@ export declare class FifoObjectCache implements ICacheObject {
   remove(key: ObjectCacheKey): void;
   clear(): void;
   isValidCacheKey(cacheKey: ObjectCacheKey): boolean;
+  private _delete;
 }
 export declare class LruObjectCache implements ICacheObject {
   private _cache;
@@ -325,45 +326,6 @@ const createCachedSelector = Object.assign(createCachedSelectorImpl, { withTypes
 function createStructuredCachedSelector(selectors) {
 	return createStructuredSelector(selectors, createCachedSelector);
 }
-// src/cache/util/validateCacheSize.ts
-function validateCacheSize(cacheSize) {
-	if (cacheSize === void 0) throw new Error("Missing the required property \\"cacheSize\\".");
-	if (!Number.isInteger(cacheSize) || cacheSize <= 0) throw new Error("The \\"cacheSize\\" property must be a positive integer value.");
-}
-// src/cache/FifoObjectCache.ts
-var FifoObjectCache = class {
-	constructor(options) {
-		this._cache = Object.create(null);
-		this._cacheOrdering = [];
-		validateCacheSize(options === null || options === void 0 ? void 0 : options.cacheSize);
-		this._cacheSize = options.cacheSize;
-	}
-	set(key, selectorFn) {
-		const normalizedKey = String(key);
-		if (!(normalizedKey in this._cache)) this._cacheOrdering.push(normalizedKey);
-		this._cache[normalizedKey] = selectorFn;
-		if (this._cacheOrdering.length > this._cacheSize) {
-			const earliest = this._cacheOrdering[0];
-			this.remove(earliest);
-		}
-	}
-	get(key) {
-		return this._cache[String(key)];
-	}
-	remove(key) {
-		const normalizedKey = String(key);
-		const index = this._cacheOrdering.indexOf(normalizedKey);
-		if (index > -1) this._cacheOrdering.splice(index, 1);
-		delete this._cache[normalizedKey];
-	}
-	clear() {
-		this._cache = Object.create(null);
-		this._cacheOrdering = [];
-	}
-	isValidCacheKey(cacheKey) {
-		return isStringOrNumber(cacheKey);
-	}
-};
 // src/cache/util/LinkedList.ts
 var CacheNode = class {
 	constructor(key, value) {
@@ -415,6 +377,52 @@ var LinkedList = class {
 	clear() {
 		this._root.next = this._root.previous = this._root;
 		this._size = 0;
+	}
+};
+// src/cache/util/validateCacheSize.ts
+function validateCacheSize(cacheSize) {
+	if (cacheSize === void 0) throw new Error("Missing the required property \\"cacheSize\\".");
+	if (!Number.isInteger(cacheSize) || cacheSize <= 0) throw new Error("The \\"cacheSize\\" property must be a positive integer value.");
+}
+// src/cache/FifoObjectCache.ts
+var FifoObjectCache = class {
+	constructor(options) {
+		this._cache = Object.create(null);
+		this._list = new LinkedList();
+		validateCacheSize(options === null || options === void 0 ? void 0 : options.cacheSize);
+		this._cacheSize = options.cacheSize;
+	}
+	set(key, selectorFn) {
+		const normalizedKey = String(key);
+		const node = this._cache[normalizedKey];
+		if (node !== void 0) {
+			node.value = selectorFn;
+			return;
+		}
+		const newNode = new CacheNode(normalizedKey, selectorFn);
+		this._cache[normalizedKey] = newNode;
+		this._list.append(newNode);
+		if (this._list.size > this._cacheSize) this._delete(this._list.first);
+	}
+	get(key) {
+		const node = this._cache[String(key)];
+		if (node === void 0) return void 0;
+		return node.value;
+	}
+	remove(key) {
+		const node = this._cache[String(key)];
+		if (node !== void 0) this._delete(node);
+	}
+	clear() {
+		this._cache = Object.create(null);
+		this._list.clear();
+	}
+	isValidCacheKey(cacheKey) {
+		return isStringOrNumber(cacheKey);
+	}
+	_delete(node) {
+		this._list.unlink(node);
+		delete this._cache[node.key];
 	}
 };
 // src/cache/LruObjectCache.ts
@@ -650,45 +658,6 @@ const createCachedSelector = Object.assign(createCachedSelectorImpl, { withTypes
 function createStructuredCachedSelector(selectors) {
 	return createStructuredSelector(selectors, createCachedSelector);
 }
-// src/cache/util/validateCacheSize.ts
-function validateCacheSize(cacheSize) {
-	if (cacheSize === void 0) throw new Error("Missing the required property \\"cacheSize\\".");
-	if (!Number.isInteger(cacheSize) || cacheSize <= 0) throw new Error("The \\"cacheSize\\" property must be a positive integer value.");
-}
-// src/cache/FifoObjectCache.ts
-var FifoObjectCache = class {
-	constructor(options) {
-		this._cache = Object.create(null);
-		this._cacheOrdering = [];
-		validateCacheSize(options?.cacheSize);
-		this._cacheSize = options.cacheSize;
-	}
-	set(key, selectorFn) {
-		const normalizedKey = String(key);
-		if (!(normalizedKey in this._cache)) this._cacheOrdering.push(normalizedKey);
-		this._cache[normalizedKey] = selectorFn;
-		if (this._cacheOrdering.length > this._cacheSize) {
-			const earliest = this._cacheOrdering[0];
-			this.remove(earliest);
-		}
-	}
-	get(key) {
-		return this._cache[String(key)];
-	}
-	remove(key) {
-		const normalizedKey = String(key);
-		const index = this._cacheOrdering.indexOf(normalizedKey);
-		if (index > -1) this._cacheOrdering.splice(index, 1);
-		delete this._cache[normalizedKey];
-	}
-	clear() {
-		this._cache = Object.create(null);
-		this._cacheOrdering = [];
-	}
-	isValidCacheKey(cacheKey) {
-		return isStringOrNumber(cacheKey);
-	}
-};
 // src/cache/util/LinkedList.ts
 var CacheNode = class {
 	constructor(key, value) {
@@ -740,6 +709,52 @@ var LinkedList = class {
 	clear() {
 		this._root.next = this._root.previous = this._root;
 		this._size = 0;
+	}
+};
+// src/cache/util/validateCacheSize.ts
+function validateCacheSize(cacheSize) {
+	if (cacheSize === void 0) throw new Error("Missing the required property \\"cacheSize\\".");
+	if (!Number.isInteger(cacheSize) || cacheSize <= 0) throw new Error("The \\"cacheSize\\" property must be a positive integer value.");
+}
+// src/cache/FifoObjectCache.ts
+var FifoObjectCache = class {
+	constructor(options) {
+		this._cache = Object.create(null);
+		this._list = new LinkedList();
+		validateCacheSize(options?.cacheSize);
+		this._cacheSize = options.cacheSize;
+	}
+	set(key, selectorFn) {
+		const normalizedKey = String(key);
+		const node = this._cache[normalizedKey];
+		if (node !== void 0) {
+			node.value = selectorFn;
+			return;
+		}
+		const newNode = new CacheNode(normalizedKey, selectorFn);
+		this._cache[normalizedKey] = newNode;
+		this._list.append(newNode);
+		if (this._list.size > this._cacheSize) this._delete(this._list.first);
+	}
+	get(key) {
+		const node = this._cache[String(key)];
+		if (node === void 0) return void 0;
+		return node.value;
+	}
+	remove(key) {
+		const node = this._cache[String(key)];
+		if (node !== void 0) this._delete(node);
+	}
+	clear() {
+		this._cache = Object.create(null);
+		this._list.clear();
+	}
+	isValidCacheKey(cacheKey) {
+		return isStringOrNumber(cacheKey);
+	}
+	_delete(node) {
+		this._list.unlink(node);
+		delete this._cache[node.key];
 	}
 };
 // src/cache/LruObjectCache.ts

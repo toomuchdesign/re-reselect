@@ -62,6 +62,52 @@ function testLruBehavior(
       expect(cache.get(5)).toBe(5);
     });
 
+    it('evicts in recency order after several reads', () => {
+      const cache = new CacheObject({ cacheSize: 3 });
+      fillCacheWith(cache, [1, 2, 3]);
+      cache.get(1);
+      cache.get(2);
+      fillCacheWith(cache, [4, 5]);
+
+      [1, 3].forEach((entry) => {
+        expect(cache.get(entry)).toBe(undefined);
+      });
+      [2, 4, 5].forEach((entry) => {
+        expect(cache.get(entry)).toBe(entry);
+      });
+    });
+
+    it('removes a recently read item', () => {
+      const cache = new CacheObject({ cacheSize: 3 });
+      fillCacheWith(cache, [1, 2, 3]);
+      cache.get(1);
+      cache.remove(1);
+      fillCacheWith(cache, [4, 5, 6]);
+
+      [1, 2, 3].forEach((entry) => {
+        expect(cache.get(entry)).toBe(undefined);
+      });
+      [4, 5, 6].forEach((entry) => {
+        expect(cache.get(entry)).toBe(entry);
+      });
+    });
+
+    it('evicts the least recently used item after clearing', () => {
+      const cache = new CacheObject({ cacheSize: 2 });
+      fillCacheWith(cache, [1, 2]);
+      cache.clear();
+      fillCacheWith(cache, [3, 4]);
+      cache.get(3);
+      cache.set(5, 5);
+
+      [1, 2, 4].forEach((entry) => {
+        expect(cache.get(entry)).toBe(undefined);
+      });
+      [3, 5].forEach((entry) => {
+        expect(cache.get(entry)).toBe(entry);
+      });
+    });
+
     it('limits cache queue by removing the least recently used item', () => {
       const cache = new CacheObject({ cacheSize: 5 });
 

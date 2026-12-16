@@ -168,8 +168,7 @@ export declare class FifoObjectCache implements ICacheObject {
 }
 export declare class LruObjectCache implements ICacheObject {
   private _cache;
-  private _root;
-  private _cacheCount;
+  private _list;
   private _cacheSize;
   constructor(options: {
     cacheSize: number;
@@ -179,9 +178,6 @@ export declare class LruObjectCache implements ICacheObject {
   remove(key: ObjectCacheKey): void;
   clear(): void;
   isValidCacheKey(cacheKey: ObjectCacheKey): boolean;
-  private _moveToMostRecent;
-  private _append;
-  private _unlink;
   private _delete;
 }
 export declare class FlatMapCache implements ICacheObject {
@@ -368,7 +364,7 @@ var FifoObjectCache = class {
 		return isStringOrNumber(cacheKey);
 	}
 };
-// src/cache/LruObjectCache.ts
+// src/cache/util/LinkedList.ts
 var CacheNode = class {
 	constructor(key, value) {
 		this.key = key;
@@ -377,11 +373,55 @@ var CacheNode = class {
 		this.next = this;
 	}
 };
+/**
+* Circular doubly linked list around a sentinel node, so no link is ever null.
+* \`first\` is the oldest node and \`append\` adds the most recent one. On an empty
+* list \`first\` returns the sentinel, so check \`size\` first.
+*/
+var LinkedList = class {
+	constructor() {
+		this._root = new CacheNode("", void 0);
+		this._size = 0;
+	}
+	get size() {
+		return this._size;
+	}
+	get first() {
+		return this._root.next;
+	}
+	append(node) {
+		node.previous = this._root.previous;
+		node.next = this._root;
+		this._root.previous.next = node;
+		this._root.previous = node;
+		this._size += 1;
+	}
+	moveToEnd(node) {
+		const root = this._root;
+		if (node === root.previous) return;
+		node.previous.next = node.next;
+		node.next.previous = node.previous;
+		node.previous = root.previous;
+		node.next = root;
+		root.previous.next = node;
+		root.previous = node;
+	}
+	unlink(node) {
+		node.previous.next = node.next;
+		node.next.previous = node.previous;
+		node.previous = node.next = node;
+		this._size -= 1;
+	}
+	clear() {
+		this._root.next = this._root.previous = this._root;
+		this._size = 0;
+	}
+};
+// src/cache/LruObjectCache.ts
 var LruObjectCache = class {
 	constructor(options) {
 		this._cache = Object.create(null);
-		this._root = new CacheNode("", void 0);
-		this._cacheCount = 0;
+		this._list = new LinkedList();
 		validateCacheSize(options === null || options === void 0 ? void 0 : options.cacheSize);
 		this._cacheSize = options.cacheSize;
 	}
@@ -391,19 +431,18 @@ var LruObjectCache = class {
 		if (node === void 0) {
 			const newNode = new CacheNode(normalizedKey, selectorFn);
 			this._cache[normalizedKey] = newNode;
-			this._append(newNode);
-			this._cacheCount += 1;
+			this._list.append(newNode);
 		} else {
 			node.value = selectorFn;
-			this._moveToMostRecent(node);
+			this._list.moveToEnd(node);
 		}
-		if (this._cacheCount > this._cacheSize) this._delete(this._root.next);
+		if (this._list.size > this._cacheSize) this._delete(this._list.first);
 	}
 	get(key) {
 		const normalizedKey = String(key);
 		const node = this._cache[normalizedKey];
 		if (node === void 0) return void 0;
-		this._moveToMostRecent(node);
+		this._list.moveToEnd(node);
 		return node.value;
 	}
 	remove(key) {
@@ -413,32 +452,14 @@ var LruObjectCache = class {
 	}
 	clear() {
 		this._cache = Object.create(null);
-		this._root = new CacheNode("", void 0);
-		this._cacheCount = 0;
+		this._list.clear();
 	}
 	isValidCacheKey(cacheKey) {
 		return isStringOrNumber(cacheKey);
 	}
-	_moveToMostRecent(node) {
-		if (node === this._root.previous) return;
-		this._unlink(node);
-		this._append(node);
-	}
-	_append(node) {
-		node.previous = this._root.previous;
-		node.next = this._root;
-		this._root.previous.next = node;
-		this._root.previous = node;
-	}
-	_unlink(node) {
-		node.previous.next = node.next;
-		node.next.previous = node.previous;
-		node.previous = node.next = node;
-	}
 	_delete(node) {
-		this._unlink(node);
+		this._list.unlink(node);
 		delete this._cache[node.key];
-		this._cacheCount -= 1;
 	}
 };
 // src/cache/FlatMapCache.ts
@@ -668,7 +689,7 @@ var FifoObjectCache = class {
 		return isStringOrNumber(cacheKey);
 	}
 };
-// src/cache/LruObjectCache.ts
+// src/cache/util/LinkedList.ts
 var CacheNode = class {
 	constructor(key, value) {
 		this.key = key;
@@ -677,11 +698,55 @@ var CacheNode = class {
 		this.next = this;
 	}
 };
+/**
+* Circular doubly linked list around a sentinel node, so no link is ever null.
+* \`first\` is the oldest node and \`append\` adds the most recent one. On an empty
+* list \`first\` returns the sentinel, so check \`size\` first.
+*/
+var LinkedList = class {
+	constructor() {
+		this._root = new CacheNode("", void 0);
+		this._size = 0;
+	}
+	get size() {
+		return this._size;
+	}
+	get first() {
+		return this._root.next;
+	}
+	append(node) {
+		node.previous = this._root.previous;
+		node.next = this._root;
+		this._root.previous.next = node;
+		this._root.previous = node;
+		this._size += 1;
+	}
+	moveToEnd(node) {
+		const root = this._root;
+		if (node === root.previous) return;
+		node.previous.next = node.next;
+		node.next.previous = node.previous;
+		node.previous = root.previous;
+		node.next = root;
+		root.previous.next = node;
+		root.previous = node;
+	}
+	unlink(node) {
+		node.previous.next = node.next;
+		node.next.previous = node.previous;
+		node.previous = node.next = node;
+		this._size -= 1;
+	}
+	clear() {
+		this._root.next = this._root.previous = this._root;
+		this._size = 0;
+	}
+};
+// src/cache/LruObjectCache.ts
 var LruObjectCache = class {
 	constructor(options) {
 		this._cache = Object.create(null);
-		this._root = new CacheNode("", void 0);
-		this._cacheCount = 0;
+		this._list = new LinkedList();
 		validateCacheSize(options?.cacheSize);
 		this._cacheSize = options.cacheSize;
 	}
@@ -691,19 +756,18 @@ var LruObjectCache = class {
 		if (node === void 0) {
 			const newNode = new CacheNode(normalizedKey, selectorFn);
 			this._cache[normalizedKey] = newNode;
-			this._append(newNode);
-			this._cacheCount += 1;
+			this._list.append(newNode);
 		} else {
 			node.value = selectorFn;
-			this._moveToMostRecent(node);
+			this._list.moveToEnd(node);
 		}
-		if (this._cacheCount > this._cacheSize) this._delete(this._root.next);
+		if (this._list.size > this._cacheSize) this._delete(this._list.first);
 	}
 	get(key) {
 		const normalizedKey = String(key);
 		const node = this._cache[normalizedKey];
 		if (node === void 0) return void 0;
-		this._moveToMostRecent(node);
+		this._list.moveToEnd(node);
 		return node.value;
 	}
 	remove(key) {
@@ -713,32 +777,14 @@ var LruObjectCache = class {
 	}
 	clear() {
 		this._cache = Object.create(null);
-		this._root = new CacheNode("", void 0);
-		this._cacheCount = 0;
+		this._list.clear();
 	}
 	isValidCacheKey(cacheKey) {
 		return isStringOrNumber(cacheKey);
 	}
-	_moveToMostRecent(node) {
-		if (node === this._root.previous) return;
-		this._unlink(node);
-		this._append(node);
-	}
-	_append(node) {
-		node.previous = this._root.previous;
-		node.next = this._root;
-		this._root.previous.next = node;
-		this._root.previous = node;
-	}
-	_unlink(node) {
-		node.previous.next = node.next;
-		node.next.previous = node.previous;
-		node.previous = node.next = node;
-	}
 	_delete(node) {
-		this._unlink(node);
+		this._list.unlink(node);
 		delete this._cache[node.key];
-		this._cacheCount -= 1;
 	}
 };
 // src/cache/FlatMapCache.ts

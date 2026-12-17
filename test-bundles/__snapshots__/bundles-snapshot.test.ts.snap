@@ -335,11 +335,6 @@ var CacheNode = class {
 		this.next = this;
 	}
 };
-/**
-* Circular doubly linked list around a sentinel node, so no link is ever null.
-* \`first\` is the oldest node and \`append\` adds the most recent one. On an empty
-* list \`first\` returns the sentinel, so check \`size\` first.
-*/
 var LinkedList = class {
 	constructor() {
 		this._root = new CacheNode("", void 0);
@@ -667,11 +662,6 @@ var CacheNode = class {
 		this.next = this;
 	}
 };
-/**
-* Circular doubly linked list around a sentinel node, so no link is ever null.
-* \`first\` is the oldest node and \`append\` adds the most recent one. On an empty
-* list \`first\` returns the sentinel, so check \`size\` first.
-*/
 var LinkedList = class {
 	constructor() {
 		this._root = new CacheNode("", void 0);

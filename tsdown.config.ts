@@ -2,6 +2,10 @@ import { defineConfig } from 'tsdown';
 
 const deps = { neverBundle: ['reselect'] };
 
+// Keep JSDoc on internal code out of the JS bundles. The `.d.ts` files keep
+// theirs.
+const outputOptions = { comments: { jsdoc: false } };
+
 // webpack 4 resolves the `module` field before `main` (default `mainFields`
 // are `['module', 'main']`, or `['browser', 'module', 'main']` for the web
 // target — and there is no `browser` field) and never reads the `exports` map.
@@ -40,6 +44,7 @@ export default defineConfig([
     // so the `import`-condition consumers get untranspiled output.
     clean: true,
     unbundle: false,
+    outputOptions,
   },
   {
     entry: ['src/index.ts'],
@@ -57,6 +62,7 @@ export default defineConfig([
     dts: true,
     clean: false,
     unbundle: false,
+    outputOptions,
   },
   {
     // Old bundlers (webpack 4) resolve the `module` field and never look at
@@ -79,5 +85,6 @@ export default defineConfig([
     dts: false,
     clean: false,
     unbundle: false,
+    outputOptions,
   },
 ]);

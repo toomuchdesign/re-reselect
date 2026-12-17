@@ -61,7 +61,7 @@
   "devDependencies": {
     "@changesets/changelog-github": "^2.0.0",
     "@changesets/cli": "^3.0.3",
-    "@trivago/prettier-plugin-sort-imports": "^6.0.2",
+    "@trivago/prettier-plugin-sort-imports": "^7.0.0",
     "@types/node": "^26.1.1",
     "@vitest/coverage-v8": "^5.0.0",
     "expect-type": "^1.4.0",

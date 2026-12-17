@@ -39,17 +39,32 @@ createCachedSelector(
 
 If none of the provided caching solutions fits your needs you can **write your own cache object!**
 
-Declare a **JS object** adhering to the **following interface** and pass it to `re-reselect` as `options.cacheObject`:
+Implement the `ICacheObject` interface and pass an instance to `re-reselect` as `options.cacheObject`:
 
 ```ts
-interface ICacheObject {
-  set(key: any, selectorFn: any): void;
-  get(key: any): any;
-  remove(key: any): void;
-  clear(): void;
-  isValidCacheKey?(key: any): boolean; // optional
+import type { ICacheObject } from 're-reselect';
+
+class MyCustomCache implements ICacheObject {
+  set(key: string, selectorFn: any): void {
+    // ...
+  }
+  get(key: string): any {
+    // ...
+  }
+  remove(key: string): void {
+    // ...
+  }
+  clear(): void {
+    // ...
+  }
+  // Optional: keys failing this check log a warning and make the selector return undefined
+  isValidCacheKey(key: unknown): boolean {
+    // ...
+  }
 }
 ```
+
+`get` must return a falsy value on a miss. In JavaScript, any object with these methods works.
 
 [docs-strategy-object]: https://sourcemaking.com/design_patterns/strategy
 [wiki-strategy-pattern]: https://en.wikipedia.org/wiki/Strategy_pattern

@@ -2,6 +2,8 @@
 
 This example shows how `re-reselect` would solve the scenario described in the [Reselect docs](https://github.com/reduxjs/reselect#sharing-selectors-with-props-across-multiple-component-instances): **_how to share a selector across multiple components while passing in props and retaining memoization?_**
 
+Since `reselect` 5, a plain `createSelector` selector also handles this scenario, because its default memoizer keeps a result for each distinct set of input values, so components with different props don't evict each other. Use `re-reselect` when you also need a bounded cache or per-key control.
+
 Using `re-reselect` you can directly declare a `getVisibleTodos` selector. Since `re-reselect` handles selectors instantiation transparently, there is no need to declare a `makeGetVisibleTodos` factory.
 
 #### `selectors/todoSelectors.js`

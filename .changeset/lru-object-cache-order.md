@@ -1,5 +1,5 @@
 ---
-'re-reselect': patch
+'re-reselect': minor
 ---
 
 Make `LruObjectCache` recency updates constant-time.

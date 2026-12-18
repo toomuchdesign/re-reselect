@@ -29,25 +29,42 @@ createCachedSelector(
 });
 ```
 
-**[\*]ObjectCache** strategy objects treat `cacheKey` of type `number` like strings, since they are used as arguments of JS objects.
+## Which cache to pick
 
-**[\*]MapCache** strategy objects need a **Map objects polyfill** in order to use them on non-supporting browsers.
+- **[\*]ObjectCache.** Use it when `keySelector` returns strings or numbers. `1` and `'1'` share the same entry, and any other key type is rejected with a console warning. `FlatObjectCache` is the default.
+- **[\*]MapCache.** Use it when keys are objects or other non-primitive values, or when `1` and `'1'` must stay separate. Any key is accepted, including a new object on each call, so prefer a bounded cache (`FifoMapCache` or `LruMapCache`) unless the set of keys is known to be small.
+- **Flat** caches never evict. Pick **FIFO** or **LRU** when the number of distinct keys can grow without limit. `FifoObjectCache` and `LruObjectCache` read, write and evict in constant time, so a larger `cacheSize` costs memory, not speed.
 
 ## Write your custom cache object
 
 If none of the provided caching solutions fits your needs you can **write your own cache object!**
 
-Declare a **JS object** adhering to the **following interface** and pass it to `re-reselect` as `options.cacheObject`:
+Implement the `ICacheObject` interface and pass an instance to `re-reselect` as `options.cacheObject`:
 
 ```ts
-interface ICacheObject {
-  set(key: any, selectorFn: any): void;
-  get(key: any): any;
-  remove(key: any): void;
-  clear(): void;
-  isValidCacheKey?(key: any): boolean; // optional
+import type { ICacheObject } from 're-reselect';
+
+class MyCustomCache implements ICacheObject {
+  set(key: string, selectorFn: any): void {
+    // ...
+  }
+  get(key: string): any {
+    // ...
+  }
+  remove(key: string): void {
+    // ...
+  }
+  clear(): void {
+    // ...
+  }
+  // Optional: keys failing this check log a warning and make the selector return undefined
+  isValidCacheKey(key: unknown): boolean {
+    // ...
+  }
 }
 ```
+
+`get` must return a falsy value on a miss. In JavaScript, any object with these methods works.
 
 [docs-strategy-object]: https://sourcemaking.com/design_patterns/strategy
 [wiki-strategy-pattern]: https://en.wikipedia.org/wiki/Strategy_pattern

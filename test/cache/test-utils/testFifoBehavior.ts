@@ -21,6 +21,20 @@ function testFifoBehavior(
       expect(cache.get('c')).toBe(5);
     });
 
+    it('evicts the first added item after clearing', () => {
+      const cache = new CacheObject({ cacheSize: 2 });
+      fillCacheWith(cache, [1, 2]);
+      cache.clear();
+      fillCacheWith(cache, [3, 4, 5]);
+
+      [1, 2, 3].forEach((entry) => {
+        expect(cache.get(entry)).toBe(undefined);
+      });
+      [4, 5].forEach((entry) => {
+        expect(cache.get(entry)).toBe(entry);
+      });
+    });
+
     it('limits cache queue by removing the first added items', () => {
       const cache = new CacheObject({ cacheSize: 5 });
       const entries = [1, 2, 3, 4];

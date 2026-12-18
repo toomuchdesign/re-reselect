@@ -1,10 +1,11 @@
 import type { ICacheObject, ObjectCacheKey } from './types';
+import { CacheNode, LinkedList } from './util/LinkedList';
 import { isStringOrNumber } from './util/isStringOrNumber';
 import { validateCacheSize } from './util/validateCacheSize';
 
 export class FifoObjectCache implements ICacheObject {
-  private _cache: Record<string, any> = Object.create(null);
-  private _cacheOrdering: string[] = [];
+  private _cache: Record<string, CacheNode> = Object.create(null);
+  private _list = new LinkedList();
   private _cacheSize: number;
 
   constructor(options: { cacheSize: number }) {
@@ -14,37 +15,45 @@ export class FifoObjectCache implements ICacheObject {
 
   set(key: ObjectCacheKey, selectorFn: any): void {
     const normalizedKey = String(key);
-    if (!(normalizedKey in this._cache)) {
-      this._cacheOrdering.push(normalizedKey);
+    const node = this._cache[normalizedKey];
+    if (node !== undefined) {
+      node.value = selectorFn;
+      return;
     }
-    this._cache[normalizedKey] = selectorFn;
 
-    if (this._cacheOrdering.length > this._cacheSize) {
-      const earliest = this._cacheOrdering[0];
-      this.remove(earliest);
+    const newNode = new CacheNode(normalizedKey, selectorFn);
+    this._cache[normalizedKey] = newNode;
+    this._list.append(newNode);
+
+    if (this._list.size > this._cacheSize) {
+      this._delete(this._list.first);
     }
   }
 
   get(key: ObjectCacheKey): any {
-    return this._cache[String(key)];
+    const node = this._cache[String(key)];
+    if (node === undefined) return undefined;
+    return node.value;
   }
 
   remove(key: ObjectCacheKey): void {
-    const normalizedKey = String(key);
-    const index = this._cacheOrdering.indexOf(normalizedKey);
-
-    if (index > -1) {
-      this._cacheOrdering.splice(index, 1);
+    const node = this._cache[String(key)];
+    if (node !== undefined) {
+      this._delete(node);
     }
-    delete this._cache[normalizedKey];
   }
 
   clear(): void {
     this._cache = Object.create(null);
-    this._cacheOrdering = [];
+    this._list.clear();
   }
 
   isValidCacheKey(cacheKey: ObjectCacheKey): boolean {
     return isStringOrNumber(cacheKey);
+  }
+
+  private _delete(node: CacheNode): void {
+    this._list.unlink(node);
+    delete this._cache[node.key];
   }
 }

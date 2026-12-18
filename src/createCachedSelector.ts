@@ -119,7 +119,7 @@ const createCachedSelectorImpl = ((
     function selector(...args: readonly unknown[]): unknown {
       const cacheKey = keySelector(...args);
 
-      if (!isValidCacheKey(cacheKey)) {
+      if (!isValidCacheKey.call(cache, cacheKey)) {
         console.warn(
           `[re-reselect] Invalid cache key "${String(
             cacheKey,

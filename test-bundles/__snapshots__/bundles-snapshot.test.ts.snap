@@ -287,7 +287,7 @@ const createCachedSelectorImpl = ((...reselectArgs) => {
 		const keySelector = options.keySelector;
 		function selector(...args) {
 			const cacheKey = keySelector(...args);
-			if (!isValidCacheKey(cacheKey)) {
+			if (!isValidCacheKey.call(cache, cacheKey)) {
 				console.warn(\`[re-reselect] Invalid cache key "\${String(cacheKey)}" has been returned by keySelector function.\`);
 				return;
 			}
@@ -614,7 +614,7 @@ const createCachedSelectorImpl = ((...reselectArgs) => {
 		const keySelector = options.keySelector;
 		function selector(...args) {
 			const cacheKey = keySelector(...args);
-			if (!isValidCacheKey(cacheKey)) {
+			if (!isValidCacheKey.call(cache, cacheKey)) {
 				console.warn(\`[re-reselect] Invalid cache key "\${String(cacheKey)}" has been returned by keySelector function.\`);
 				return;
 			}

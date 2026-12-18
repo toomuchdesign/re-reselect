@@ -261,6 +261,30 @@ describe('createCachedSelector', () => {
             );
           });
         });
+
+        describe('reads `this`', () => {
+          it('is called as a method of the cache object', () => {
+            class AllowListCache extends FlatObjectCache {
+              allowed = ['foo'];
+
+              override isValidCacheKey(cacheKey: unknown) {
+                return this.allowed.includes(cacheKey as string);
+              }
+            }
+
+            const cachedSelector = createCachedSelector(
+              (state: string) => state,
+              (state) => state.toUpperCase(),
+            )({
+              keySelector: (state) => state,
+              cacheObject: new AllowListCache(),
+            });
+
+            expect(cachedSelector('foo')).toBe('FOO');
+            expect(cachedSelector('bar')).toBe(undefined);
+            expect(console.warn).toHaveBeenCalledTimes(1);
+          });
+        });
       });
     });
 

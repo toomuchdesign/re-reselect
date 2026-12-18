@@ -1,5 +1,17 @@
 # re-reselect
 
+## 6.1.0
+
+### Minor Changes
+
+- [#595](https://github.com/toomuchdesign/re-reselect/pull/595) [`3ac6693`](https://github.com/toomuchdesign/re-reselect/commit/3ac6693210f324f580137dc1be808ab463ef65d1) - Make `FifoObjectCache` eviction and `remove` constant-time.
+
+- [#590](https://github.com/toomuchdesign/re-reselect/pull/590) [`6741d4a`](https://github.com/toomuchdesign/re-reselect/commit/6741d4ae9f5930902dd4e3e0680d67c42d9b91bc) - Make `LruObjectCache` recency updates constant-time.
+
+### Patch Changes
+
+- [#602](https://github.com/toomuchdesign/re-reselect/pull/602) [`86e5437`](https://github.com/toomuchdesign/re-reselect/commit/86e543708b0ddf330bacede5a140a4c006adc270) - Call a custom cache's `isValidCacheKey` as a method, so it can read `this`.
+
 ## 6.0.1
 
 ### Patch Changes

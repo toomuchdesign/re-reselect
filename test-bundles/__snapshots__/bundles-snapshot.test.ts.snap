@@ -215,7 +215,7 @@ export type { CreateCachedSelector, CreateCachedSelectorOptions, ICacheObject, K
 `;
 
 exports[`published artifacts > dist/es/index.legacy-esm.js is unchanged 1`] = `
-"import { createSelector, createStructuredSelector } from "reselect";
+"import { createSelectorCreator, createStructuredSelector, lruMemoize, weakMapMemoize } from "reselect";
 // src/cache/util/isStringOrNumber.ts
 function isStringOrNumber(value) {
 	return typeof value === "string" || typeof value === "number";
@@ -243,6 +243,10 @@ var FlatObjectCache = class {
 };
 // src/createCachedSelector.ts
 const defaultCacheKeyValidator = () => true;
+const defaultSelectorCreator = createSelectorCreator({
+	memoize: weakMapMemoize,
+	argsMemoize: lruMemoize
+});
 function isFunction(value) {
 	return typeof value === "function";
 }
@@ -276,7 +280,7 @@ const createCachedSelectorImpl = ((...reselectArgs) => {
 		const patchedReselectArgs = [inputSelectors, resultFuncWithRecomputations];
 		if (createSelectorOptions) patchedReselectArgs.push(createSelectorOptions);
 		const cache = options.cacheObject || new FlatObjectCache();
-		const selectorCreator = options.selectorCreator || createSelector;
+		const selectorCreator = options.selectorCreator || defaultSelectorCreator;
 		const isValidCacheKey = cache.isValidCacheKey || defaultCacheKeyValidator;
 		if (options.keySelectorCreator) options.keySelector = options.keySelectorCreator({
 			keySelector: options.keySelector,
@@ -542,7 +546,7 @@ export { FifoMapCache, FifoObjectCache, FlatMapCache, FlatObjectCache, LruMapCac
 `;
 
 exports[`published artifacts > dist/es/index.mjs is unchanged 1`] = `
-"import { createSelector, createStructuredSelector } from "reselect";
+"import { createSelectorCreator, createStructuredSelector, lruMemoize, weakMapMemoize } from "reselect";
 // src/cache/util/isStringOrNumber.ts
 function isStringOrNumber(value) {
 	return typeof value === "string" || typeof value === "number";
@@ -570,6 +574,10 @@ var FlatObjectCache = class {
 };
 // src/createCachedSelector.ts
 const defaultCacheKeyValidator = () => true;
+const defaultSelectorCreator = createSelectorCreator({
+	memoize: weakMapMemoize,
+	argsMemoize: lruMemoize
+});
 function isFunction(value) {
 	return typeof value === "function";
 }
@@ -603,7 +611,7 @@ const createCachedSelectorImpl = ((...reselectArgs) => {
 		const patchedReselectArgs = [inputSelectors, resultFuncWithRecomputations];
 		if (createSelectorOptions) patchedReselectArgs.push(createSelectorOptions);
 		const cache = options.cacheObject || new FlatObjectCache();
-		const selectorCreator = options.selectorCreator || createSelector;
+		const selectorCreator = options.selectorCreator || defaultSelectorCreator;
 		const isValidCacheKey = cache.isValidCacheKey || defaultCacheKeyValidator;
 		if (options.keySelectorCreator) options.keySelector = options.keySelectorCreator({
 			keySelector: options.keySelector,

@@ -5,25 +5,7 @@
 [![Npm downloads][npm-downloads-badge]][npm]
 [![Test coverage report][coveralls-badge]][coveralls]
 
-From [v5](https://github.com/reduxjs/reselect/releases/tag/v5.0.1), `reselect` provides the ability to natively implement custom memoization/caching solutions via `createSelector` options. Most of the features `re-reselect` used to enable should be now natively available in `reselect`. `re-reselect` will try to support `reselect` v5+ for backward compatibility reasons.
-
-`re-reselect` is a lightweight wrapper around **[Reselect][reselect]** meant to enhance selectors with **deeper memoization** and **cache management**.
-
-**Switching between different arguments** using standard `reselect` selectors causes **cache invalidation** since default `reselect` cache has a **limit of one**.
-
-`re-reselect` **forwards different calls to different** `reselect` **selectors** stored in cache, so that computed/memoized values are retained.
-
-`re-reselect` **selectors work as normal** `reselect` **selectors** but they are able to determine when **creating a new selector or querying a cached one** on the fly, depending on the supplied arguments.
-
-![Reselect and re-reselect][reselect-and-re-reselect-sketch]
-
-Useful to:
-
-- **Retain selector's cache** when sequentially **called with one/few different arguments** ([example][example-1])
-- **Join similar selectors** into one
-- **Share selectors** with props across multiple component instances (see [reselect example][reselect-sharing-selectors] and [re-reselect solution][example-2])
-- **Instantiate** selectors **on runtime**
-- Enhance `reselect` with [custom caching strategies][cache-objects-docs]
+`re-reselect` is a small wrapper around **[Reselect][reselect]**. It keeps one `reselect` selector per **cache key**, computed from the selector's arguments, in a cache you choose and control.
 
 <!-- prettier-ignore -->
 ```js
@@ -60,9 +42,12 @@ const reactUsersAgain = getUsersByLibrary(state, 'react');
 ## Table of contents
 
 - [Installation](#installation)
-- [Why? + example](#why--example)
-  - [re-reselect solution](#re-reselect-solution)
-  - [Other viable solutions](#other-viable-solutions)
+- [Reselect and re-reselect](#reselect-and-re-reselect)
+  - [What reselect does](#what-reselect-does)
+  - [Where reselect stops](#where-reselect-stops)
+  - [What re-reselect adds](#what-re-reselect-adds)
+  - [Do I need re-reselect?](#do-i-need-re-reselect)
+- [How re-reselect works](#how-re-reselect-works)
 - [Usage with React Redux hooks](#usage-with-react-redux-hooks)
 - [Examples](#examples)
 - [FAQ](#faq)
@@ -80,19 +65,51 @@ npm install reselect
 npm install re-reselect
 ```
 
-## Why? + example
+## Reselect and re-reselect
 
-Let's say `getData` is a `reselect` selector.
+### What reselect does
 
-```js
-getData(state, itemId, 'dataA');
-getData(state, itemId, 'dataB');
-getData(state, itemId, 'dataA');
-```
+A `reselect` selector memoizes at two levels:
 
-The **3rd argument invalidates `reselect` cache** on each call, forcing `getData` to re-evaluate and return a new value.
+1. **Arguments**: called with the same arguments as a call it remembers, it returns that call's result straight away.
+2. **Input values**: otherwise it runs the input selectors. If they return the same values as a call it remembers, it returns that call's result without running the result function.
 
-### re-reselect solution
+How many calls it remembers depends on the memoizer:
+
+- Up to `reselect` 4, the only memoizer (`defaultMemoize`, now called `lruMemoize`) remembered **one call** by default. A selector called with alternating arguments, such as `getData(state, 'a')`, `getData(state, 'b')`, `getData(state, 'a')`, recomputed on every call. `re-reselect` was created to fix this.
+- Since `reselect` 5, the default memoizer, `weakMapMemoize`, remembers **every distinct list of arguments**. The same three calls compute twice: once for `'a'` and once for `'b'`.
+
+So with `reselect` 5, one selector can serve many components with different arguments, without a selector factory and without `re-reselect`.
+
+### Where reselect stops
+
+- **Results for primitive arguments stay in memory.** `weakMapMemoize` holds object arguments weakly, so they can be garbage-collected. It holds results for string and number arguments (ids, offsets, timestamps) until you call `clearCache()`, so a selector that keeps seeing new ids keeps growing. Since `reselect` 5.3, it warns in development once a selector has seen more than 1000 distinct values for one argument.
+- **Bounding the cache is coarse.** `reselect` 5.3 added a [`maxSize`][reselect-weakmapmemoize] option. It drops unused results in batches rather than one at a time, keeps up to about twice `maxSize` results, and has to be set in both `memoizeOptions` and `argsMemoizeOptions`. Earlier 5.x versions have no limit.
+- **The cache is all or nothing.** `clearCache()` empties the selector's whole cache. You can't inspect or remove the result for one argument.
+- **Cache entries are the arguments themselves**, compared by reference. You can't make two different calls share an entry.
+
+### What re-reselect adds
+
+- **You choose the cache key.** A [`keySelector`](#keyselector) turns the arguments into a key: an id, part of the arguments, or several of them combined.
+- **You choose the cache.** A [cache object][cache-objects-docs] can be unbounded, or hold an exact number of entries and evict them in LRU or FIFO order. You can also write your own.
+- **You control entries one by one.** [`getMatchingSelector`, `removeMatchingSelector` and `clearCache`](#cache) work per key. For example, drop the cached result for an entity when it's deleted, or check one key's `recomputations()` in a test.
+
+For the same calls, `re-reselect` doesn't compute less often than `reselect` 5. It changes what a cache entry is, how many there can be, and how you remove them.
+
+### Do I need re-reselect?
+
+Plain `reselect` 5 is enough when your selectors see a limited set of arguments, or when `maxSize` bounds the cache well enough.
+
+Use `re-reselect` when you need:
+
+- a cache with an exact size limit and a known eviction order
+- to inspect or remove the cached result for one key
+- cache entries that don't match the arguments one to one
+- your existing `re-reselect` selectors to keep working: `re-reselect` keeps supporting `reselect` 5
+
+## How re-reselect works
+
+![Reselect and re-reselect][reselect-and-re-reselect-sketch]
 
 `re-reselect` selectors keep a **cache of `reselect` selectors** stored by `cacheKey`.
 
@@ -107,7 +124,7 @@ The **3rd argument invalidates `reselect` cache** on each call, forcing `getData
 
 A **unique persisting `reselect` selector instance** stored in cache is used to compute data for a given `cacheKey` (1:1).
 
-Back to the example, we might setup `re-reselect` to retrieve data by **querying one of the cached selectors** using the 3rd argument as `cacheKey`, allowing cache invalidation only when `state` or `itemId` change (but not `dataType`):
+For example, this selector keeps one `reselect` selector for each `dataType`:
 
 <!-- prettier-ignore -->
 ```js
@@ -129,24 +146,6 @@ const getData = createCachedSelector(
 2.  **Retrieve** from cache the **`reselect` selector** stored under the given `cacheKey`
 3.  **Return found selector or create a new one** if no selector was found
 4.  **Call returned selector** with provided arguments
-
-### Other viable solutions
-
-#### 1- Declare a different selector for each different call
-
-Easy, but doesn't scale. See ["join similar selectors" example][example-1].
-
-#### 2- Declare a `makeGetPieceOfData` selector factory as explained in Reselect docs
-
-The solution suggested in [Reselect docs][reselect-sharing-selectors] is fine, but it has a few downsides:
-
-- Bloats your code by exposing both `get` selectors and `makeGet` selector factories
-- Needs to import/call the selector factory instead of directly using the selector
-- Two different instances, given the same arguments, will individually store and recompute the same result (read [this](https://github.com/reactjs/reselect/pull/213))
-
-#### 3- Wrap your `makeGetPieceOfData` selector factory into a memoizer function and call the returning memoized selector
-
-This is what `re-reselect` actually does. 😀
 
 ## Usage with React Redux hooks
 
@@ -269,7 +268,7 @@ You can also write **your own cache strategy**!
   </summary>
   <br/>
 
-[This example][example-2] shows how `re-reselect` would solve the scenario described in [reselect docs][reselect-sharing-selectors].
+With `reselect` 5, a plain `createSelector` selector already does this: its default memoizer keeps a result for each distinct set of input values, so components with different props don't evict each other. [This example][example-2] shows the `re-reselect` version, which is worth it when you also need a [bounded cache or per-key control](#what-re-reselect-adds).
 
 </details>
 
@@ -496,7 +495,6 @@ TypeScript:
 - [Redux re-reselect playground](https://codesandbox.io/s/135rwqj2jj)
 
 [reselect]: https://github.com/reactjs/reselect
-[reselect-sharing-selectors]: https://github.com/reduxjs/reselect/tree/v4.0.0#sharing-selectors-with-props-across-multiple-component-instances
 [reselect-test-selectors]: https://github.com/reactjs/reselect/tree/v4.0.0#q-how-do-i-test-a-selector
 [reselect-test-selectors-dependencies]: https://github.com/reduxjs/reselect/issues/76#issuecomment-299194186
 [reselect-selectors-methods]: https://github.com/reduxjs/reselect/blob/v4.0.0/src/index.js#L81
@@ -504,6 +502,7 @@ TypeScript:
 [reselect-create-structured-selector]: https://github.com/reduxjs/reselect/tree/v4.0.0#createstructuredselectorinputselectors-selectorcreator--createselector
 [reselect-create-selector-creator]: https://github.com/reactjs/reselect/tree/v4.0.0#createselectorcreatormemoize-memoizeoptions
 [reselect-with-types]: https://reselect.js.org/api/createselector#createselectorwithtypes
+[reselect-weakmapmemoize]: https://reselect.js.org/api/weakMapMemoize
 [lodash-memoize]: https://lodash.com/docs/4.17.4#memoize
 [ci-badge]: https://github.com/toomuchdesign/re-reselect/actions/workflows/ci.yml/badge.svg
 [ci]: https://github.com/toomuchdesign/re-reselect/actions/workflows/ci.yml

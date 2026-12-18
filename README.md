@@ -410,12 +410,12 @@ The `keySelector` idea comes from [Lodash's .memoize resolver][lodash-memoize].
 
 #### options
 
-| Option                                             | Type       | Default                                                   | Description                                                                                                                                          |
-| -------------------------------------------------- | ---------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `keySelector`                                      | `function` | `undefined`                                               | The [`keySelector`](#keyselector) used by the cached selector.                                                                                       |
-| `cacheObject`                                      | `object`   | [`FlatObjectCache`][cache-objects-docs]                   | An optional custom **cache strategy object** to handle the caching behaviour. Read more about [re-reselect's custom cache here][cache-objects-docs]. |
-| [`keySelectorCreator`](#optionskeyselectorcreator) | `function` | `undefined`                                               | An optional function returning the [`keySelector`](#keyselector) used by the cached selector. Overrides any provided `keySelector`.                  |
-| `selectorCreator`                                  | `function` | `reselect`'s [`createSelector`][reselect-create-selector] | An optional function describing a [custom version of createSelector][reselect-create-selector-creator].                                              |
+| Option                                             | Type       | Default                                                                                                                    | Description                                                                                                                                          |
+| -------------------------------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `keySelector`                                      | `function` | `undefined`                                                                                                                | The [`keySelector`](#keyselector) used by the cached selector.                                                                                       |
+| `cacheObject`                                      | `object`   | [`FlatObjectCache`][cache-objects-docs]                                                                                    | An optional custom **cache strategy object** to handle the caching behaviour. Read more about [re-reselect's custom cache here][cache-objects-docs]. |
+| [`keySelectorCreator`](#optionskeyselectorcreator) | `function` | `undefined`                                                                                                                | An optional function returning the [`keySelector`](#keyselector) used by the cached selector. Overrides any provided `keySelector`.                  |
+| `selectorCreator`                                  | `function` | `reselect`'s [`createSelector`][reselect-create-selector] with [`argsMemoize: lruMemoize`](#per-key-selectors-memoization) | An optional function describing a [custom version of createSelector][reselect-create-selector-creator].                                              |
 
 #### options.keySelectorCreator
 
@@ -431,6 +431,27 @@ type keySelectorCreator = (selectorInputs: {
 This allows the ability to dynamically **generate `keySelectors` on runtime** based on provided `inputSelectors`/`resultFunc` supporting [**key selectors composition**](https://github.com/toomuchdesign/re-reselect/pull/73). It overrides any provided `keySelector`.
 
 See [programmatic keySelector composition][example-4] example.
+
+#### Per-key selectors memoization
+
+re-reselect creates one reselect selector per cache key. By default these selectors use [`lruMemoize`][reselect-lru-memoize] to memoize their arguments, instead of reselect's default `weakMapMemoize`. A per-key selector is only reached through its own key, so remembering its last call is enough, and it's faster when the state changes between calls.
+
+This has two side effects:
+
+- Each per-key selector keeps a reference to the last arguments it received, `state` included, until it's called again or removed from the cache. If many keys stop being read, use a cache with a size limit, such as [`LruObjectCache`][cache-objects-docs].
+- When calls with different arguments return the same cache key, such as two different `props` objects with the same `id`, the input selectors run on every call. The result function stays memoized.
+
+To go back to reselect's default, pass `argsMemoize` in reselect's options:
+
+```js
+import { weakMapMemoize } from 'reselect';
+
+createCachedSelector(inputSelectors, resultFunc, {
+  argsMemoize: weakMapMemoize,
+})(keySelector);
+```
+
+A custom [`selectorCreator`](#options) keeps its own memoization options.
 
 ---
 
@@ -503,6 +524,7 @@ TypeScript:
 [reselect-create-selector]: https://github.com/reactjs/reselect/tree/v4.0.0#createselectorinputselectors--inputselectors-resultfunc
 [reselect-create-structured-selector]: https://github.com/reduxjs/reselect/tree/v4.0.0#createstructuredselectorinputselectors-selectorcreator--createselector
 [reselect-create-selector-creator]: https://github.com/reactjs/reselect/tree/v4.0.0#createselectorcreatormemoize-memoizeoptions
+[reselect-lru-memoize]: https://reselect.js.org/api/lruMemoize
 [reselect-with-types]: https://reselect.js.org/api/createselector#createselectorwithtypes
 [lodash-memoize]: https://lodash.com/docs/4.17.4#memoize
 [ci-badge]: https://github.com/toomuchdesign/re-reselect/actions/workflows/ci.yml/badge.svg

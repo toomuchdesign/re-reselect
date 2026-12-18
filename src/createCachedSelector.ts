@@ -2,7 +2,9 @@ import {
   type Combiner,
   type CreateSelectorOptions,
   type SelectorArray,
-  createSelector,
+  createSelectorCreator,
+  lruMemoize,
+  weakMapMemoize,
 } from 'reselect';
 
 import { FlatObjectCache } from './cache/FlatObjectCache';
@@ -17,6 +19,14 @@ import type {
 type UnknownFunction = (...args: readonly unknown[]) => unknown;
 
 const defaultCacheKeyValidator = () => true;
+
+// Each per-key selector is reached through its own key, so remembering its last
+// call is enough. reselect's default `weakMapMemoize` adds a cache entry for
+// every new state, which is slower when the state changes between calls.
+const defaultSelectorCreator = createSelectorCreator({
+  memoize: weakMapMemoize,
+  argsMemoize: lruMemoize,
+});
 
 function isFunction(value: unknown): value is UnknownFunction {
   return typeof value === 'function';
@@ -98,7 +108,7 @@ const createCachedSelectorImpl = ((
     }
 
     const cache: ICacheObject = options.cacheObject || new FlatObjectCache();
-    const selectorCreator = options.selectorCreator || createSelector;
+    const selectorCreator = options.selectorCreator || defaultSelectorCreator;
     const isValidCacheKey = cache.isValidCacheKey || defaultCacheKeyValidator;
 
     if (options.keySelectorCreator) {

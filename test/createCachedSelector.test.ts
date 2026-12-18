@@ -684,6 +684,69 @@ describe('createCachedSelector', () => {
     expect(cachedSelector.recomputations()).toBe(1);
   });
 
+  describe('per-key selectors memoization', () => {
+    type State = { value: number };
+    const selectValue = (state: State) => state.value;
+    const selectId = (state: State, id: string) => id;
+    const resultFunc = (value: number, id: string) => `${id}:${value}`;
+    const keySelector = (state: State, id: string) => id;
+
+    // Calls the same key with states a, b, a and returns how many times the
+    // per-key selector missed its arguments cache.
+    function countArgumentsCacheMisses(
+      cachedSelector: ((state: State, id: string) => string) & {
+        getMatchingSelector: (
+          state: State,
+          id: string,
+        ) => { dependencyRecomputations: () => number } | undefined;
+      },
+    ) {
+      const a = { value: 1 };
+      const b = { value: 1 };
+      cachedSelector(a, 'foo');
+      cachedSelector(b, 'foo');
+      cachedSelector(a, 'foo');
+      return cachedSelector
+        .getMatchingSelector(a, 'foo')
+        ?.dependencyRecomputations();
+    }
+
+    it('remember only the last arguments by default', () => {
+      const cachedSelector = createCachedSelector(
+        [selectValue, selectId],
+        resultFunc,
+      )(keySelector);
+
+      expect(countArgumentsCacheMisses(cachedSelector)).toBe(3);
+      expect(cachedSelector.recomputations()).toBe(1);
+    });
+
+    it('let createSelectorOptions override argsMemoize', () => {
+      const cachedSelector = createCachedSelector(
+        [selectValue, selectId],
+        resultFunc,
+        { argsMemoize: weakMapMemoize },
+      )(keySelector);
+
+      expect(countArgumentsCacheMisses(cachedSelector)).toBe(2);
+    });
+
+    it("keep a custom selectorCreator's own argsMemoize", () => {
+      const cachedSelector = createCachedSelector(
+        [selectValue, selectId],
+        resultFunc,
+      )({
+        keySelector,
+        selectorCreator: createSelectorCreator({
+          memoize: weakMapMemoize,
+          argsMemoize: weakMapMemoize,
+        }),
+      });
+
+      expect(countArgumentsCacheMisses(cachedSelector)).toBe(2);
+    });
+  });
+
   describe('withTypes', () => {
     it('returns the same creator at runtime', () => {
       // Act

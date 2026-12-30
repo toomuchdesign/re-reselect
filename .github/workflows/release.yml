@@ -36,7 +36,7 @@ jobs:
       - run: npm ci --ignore-scripts
 
       - name: Create Release PR or Publish to npm
-        uses: changesets/action@v2.1.2
+        uses: changesets/action@v2.2.0
         with:
           publish-script: npm run release
           commit-message: 'chore: update version for release'
